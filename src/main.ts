@@ -62,6 +62,9 @@ const COMPANIES: CategoryItem[] = [
 
 const SOURCES = [
   { name: 'CISA KEV（悪用確認済み脆弱性）', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', note: '米国CISAが公開する、実際に悪用が確認された脆弱性1,861件（2026-12-20取得、CC0 1.0）。検索・絞り込みは「KEV実データ」画面で利用できます。' },
+  { name: 'FIRST EPSS（悪用予測スコア）', url: 'https://www.first.org/epss/', note: '今後30日間に悪用される確率の推定値。KEV収録CVE 1,861件分を取り込み済み（2026-12-20取得、無料利用可・出典表示）。「実データ」画面で確認できます。' },
+  { name: 'MITRE CWE（弱点カタログ）', url: 'https://cwe.mitre.org/', note: '脆弱性の種類（弱点）985件を取り込み済み（2026-12-20取得、CWE Terms of Use）。「実データ」画面で検索できます。' },
+  { name: 'Wikidata（国内セキュリティ企業・登録分）', url: 'https://www.wikidata.org/', note: '業種と所在国が登録されている国内企業のみの抽出（CC0 1.0）。網羅的な事業者一覧ではありません。' },
   { name: 'IPA', url: 'https://www.ipa.go.jp/security/', note: '情報セキュリティ・注意喚起' },
   { name: 'JPCERT/CC', url: 'https://www.jpcert.or.jp/', note: 'インシデント・注意喚起' },
   { name: 'JVN', url: 'https://jvn.jp/', note: '国内向け脆弱性情報' },
@@ -86,6 +89,7 @@ app.innerHTML = `
         <a href="#/threats">脅威情報</a>
         <a href="#/vulns">脆弱性</a>
         <a href="#/kev">KEV実データ</a>
+        <a href="#/data">実データ</a>
         <a href="#/incidents">インシデント</a>
         <a href="#/knowledge">セキュリティ知識</a>
         <a href="#/companies">セキュリティ企業</a>
@@ -137,6 +141,7 @@ function renderHome(): void {
     ['サイバー脅威情報', 'ランサムウェア・フィッシング等の動向', '#/threats'],
     ['脆弱性データベース', 'CVE・修正情報への案内', '#/vulns'],
     ['悪用確認済み脆弱性（実データ）', 'CISA KEV 1,861件を検索・絞り込み（2026-12-20取得）', '#/kev'],
+    ['実データ（EPSS・CWE・企業）', '悪用予測スコア1,861件、弱点カタログ985件、国内企業（登録分）', '#/data'],
     ['公開インシデント情報', '公表された被害事例', '#/incidents'],
     ['セキュリティ知識', '基礎から企業担当者向けまで', '#/knowledge'],
     ['セキュリティ企業検索', '専門サービス事業者', '#/companies'],
@@ -359,6 +364,197 @@ function renderKev(): void {
 }
 
 
+interface ExtraDataset {
+  id: string; title: string; source: string; sourceUrl: string;
+  license: string; licenseUrl: string; count: number; file: string; note: string;
+  modelVersion?: string; scoreDate?: string; catalogVersion?: string; catalogDate?: string;
+  copyright?: string; licenseText?: string;
+}
+interface ExtraManifest {
+  fetchedAt: string; datasets: ExtraDataset[];
+  notLoaded: Array<{ name: string; reason: string; sourceUrl: string }>;
+}
+type EpssRow = [string, number, number];
+type CweRow = [string, string, string, string, number];
+type CompanyRow = [string, string, string, string];
+
+function renderData(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '実データ（EPSS・CWE・国内企業）'), notice(),
+    el('p', '', '利用条件を確認できた公開データのみを取り込んでいます。EPSSは悪用確率の推定値（予測）であり確定情報ではありません。攻撃手法の詳細は掲載しません。'));
+  const status = el('p', 'meta', '実データを読み込んでいます…');
+  page.append(status);
+  root.replaceChildren(page);
+
+  (async () => {
+    const base = './';
+    const [manifest, epss, cwe, companies, kev] = await Promise.all([
+      (await fetch(`${base}data/extra-manifest.json`)).json() as Promise<ExtraManifest>,
+      (await fetch(`${base}data/epss-kev.json`)).json() as Promise<EpssRow[]>,
+      (await fetch(`${base}data/cwe.json`)).json() as Promise<CweRow[]>,
+      (await fetch(`${base}data/companies-wikidata.json`)).json() as Promise<CompanyRow[]>,
+      loadKev(),
+    ]);
+    const kevById = new Map(kev.rows.map((r) => [r[0], r]));
+    status.remove();
+
+    for (const ds of manifest.datasets) {
+      const meta = el('div', 'card notice');
+      const src = el('a', '', '出典ページ'); src.href = ds.sourceUrl; src.target = '_blank'; src.rel = 'noopener noreferrer';
+      const lic = el('a', '', '利用条件'); lic.href = ds.licenseUrl; lic.target = '_blank'; lic.rel = 'noopener noreferrer';
+      const extra = [
+        ds.modelVersion ? `モデル版：${ds.modelVersion}` : '',
+        ds.scoreDate ? `スコア日：${ds.scoreDate}` : '',
+        ds.catalogVersion ? `カタログ版：${ds.catalogVersion}（${ds.catalogDate}）` : '',
+      ].filter(Boolean).join('／');
+      meta.append(
+        el('h3', '', ds.title),
+        el('p', 'meta', `出典：${ds.source}／取得日：${manifest.fetchedAt}／収録件数：${ds.count.toLocaleString()}件${extra ? `／${extra}` : ''}`),
+        el('p', 'meta', `利用条件：${ds.license}。${ds.note}`),
+      );
+      if (ds.copyright) meta.append(el('p', 'meta', ds.copyright), el('p', 'meta', ds.licenseText ?? ''));
+      const linkRow = el('p', 'row'); linkRow.append(src, lic); meta.append(linkRow);
+      page.append(meta);
+    }
+
+    // EPSS付きKEV（修正優先順位の参考）
+    page.append(el('h2', '', '悪用予測スコア（EPSS）付き 悪用確認済み脆弱性'));
+    const stats = el('div', 'card-grid');
+    for (const [value, label] of [
+      [epss.length.toLocaleString(), 'EPSS収録件数（KEV収録CVE分）'],
+      [epss.filter((r) => r[1] >= 0.5).length.toLocaleString(), 'EPSS 0.5以上（推定）'],
+      [epss.filter((r) => r[1] >= 0.1).length.toLocaleString(), 'EPSS 0.1以上（推定）'],
+      [cwe.length.toLocaleString(), 'CWE弱点カタログ件数'],
+    ] as Array<[string, string]>) {
+      const card = el('article', 'card stat-card');
+      card.append(el('p', 'stat-value', value), el('p', 'stat-label', label));
+      stats.append(card);
+    }
+    page.append(stats);
+
+    const search = el('input', 'input');
+    search.placeholder = 'CVE ID・ベンダー・製品で検索';
+    search.setAttribute('aria-label', 'EPSS検索');
+    const minSel = el('select', 'input'); minSel.setAttribute('aria-label', 'EPSS下限');
+    for (const [v, label] of [['0', 'EPSS：すべて'], ['0.1', 'EPSS 0.1以上'], ['0.5', 'EPSS 0.5以上'], ['0.9', 'EPSS 0.9以上']] as const) {
+      const o = el('option', '', label); o.value = v; minSel.append(o);
+    }
+    const controls = el('div', 'controls'); controls.append(search, minSel);
+    const countLine = el('p', 'meta', '');
+    const tableWrap = el('div', 'table-wrap');
+    const pager = el('div', 'row');
+    const prev = el('button', 'button secondary', '前へ'); prev.type = 'button';
+    const next = el('button', 'button secondary', '次へ'); next.type = 'button';
+    const pageLine = el('span', 'meta', '');
+    pager.append(prev, pageLine, next);
+    let pageNo = 0;
+    const PAGE = 50;
+    const draw = () => {
+      const q = search.value.trim().toLowerCase();
+      const min = Number(minSel.value);
+      const list = epss.filter((r) => r[1] >= min &&
+        (!q || `${r[0]} ${(kevById.get(r[0]) ?? []).join(' ')}`.toLowerCase().includes(q)))
+        .sort((a, b) => b[1] - a[1] || b[2] - a[2]);
+      const pages = Math.max(1, Math.ceil(list.length / PAGE));
+      pageNo = Math.min(pageNo, pages - 1);
+      countLine.textContent = `該当 ${list.length.toLocaleString()}件（EPSSの高い順。推定値であり悪用の確定情報ではありません）`;
+      pageLine.textContent = `${pageNo + 1} / ${pages} ページ`;
+      prev.disabled = pageNo === 0; next.disabled = pageNo >= pages - 1;
+      const table = el('table', 'data-table');
+      const head = el('tr', '');
+      for (const h of ['CVE ID', 'ベンダー', '製品', 'EPSS（推定）', 'パーセンタイル', 'KEV追加日', 'ランサムウェア利用']) head.append(el('th', '', h));
+      const thead = el('thead', ''); thead.append(head); table.append(thead);
+      const tbody = el('tbody', '');
+      for (const r of list.slice(pageNo * PAGE, pageNo * PAGE + PAGE)) {
+        const k = kevById.get(r[0]);
+        const tr = el('tr', '');
+        const cell = el('td', '');
+        const link = el('a', '', r[0]);
+        link.href = `https://nvd.nist.gov/vuln/detail/${r[0]}`;
+        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        cell.append(link); tr.append(cell);
+        tr.append(el('td', '', k?.[1] ?? 'データなし'), el('td', '', k?.[2] ?? 'データなし'),
+          el('td', '', r[1].toFixed(5)), el('td', '', r[2].toFixed(5)),
+          el('td', '', k?.[4] ?? 'データなし'),
+          el('td', '', k ? (k[6] === 'Known' ? '確認あり' : '不明') : 'データなし'));
+        tbody.append(tr);
+      }
+      if (!list.length) {
+        const tr = el('tr', ''); const td = el('td', '', '該当する脆弱性がありません。');
+        td.colSpan = 7; tr.append(td); tbody.append(tr);
+      }
+      table.append(tbody);
+      tableWrap.replaceChildren(table);
+    };
+    search.addEventListener('input', () => { pageNo = 0; draw(); });
+    minSel.addEventListener('change', () => { pageNo = 0; draw(); });
+    prev.addEventListener('click', () => { pageNo -= 1; draw(); });
+    next.addEventListener('click', () => { pageNo += 1; draw(); });
+    draw();
+    page.append(controls, countLine, tableWrap, pager);
+
+    // CWEカタログ
+    page.append(el('h2', '', '弱点カタログ（MITRE CWE）'));
+    const cweSearch = el('input', 'input');
+    cweSearch.placeholder = 'CWE ID・名称で検索（例：CWE-79 / Injection）';
+    cweSearch.setAttribute('aria-label', 'CWE検索');
+    const cweCount = el('p', 'meta', '');
+    const cweWrap = el('div', 'table-wrap');
+    const drawCwe = () => {
+      const q = cweSearch.value.trim().toLowerCase();
+      const list = cwe.filter((r) => !q || `${r[0]} ${r[1]}`.toLowerCase().includes(q)).slice(0, 100);
+      cweCount.textContent = `表示 ${list.length.toLocaleString()}件（全${cwe.length.toLocaleString()}件中、KEV件数の多い順に最大100件）`;
+      const table = el('table', 'data-table');
+      const head = el('tr', '');
+      for (const h of ['CWE ID', '名称（英語）', '抽象度', '状態', 'KEV収録件数']) head.append(el('th', '', h));
+      const thead = el('thead', ''); thead.append(head); table.append(thead);
+      const tbody = el('tbody', '');
+      for (const r of list) {
+        const tr = el('tr', '');
+        const cell = el('td', '');
+        const link = el('a', '', r[0]);
+        link.href = `https://cwe.mitre.org/data/definitions/${r[0].replace('CWE-', '')}.html`;
+        link.target = '_blank'; link.rel = 'noopener noreferrer';
+        cell.append(link); tr.append(cell);
+        tr.append(el('td', '', r[1]), el('td', '', r[2] || 'データなし'),
+          el('td', '', r[3] || 'データなし'), el('td', '', r[4].toLocaleString()));
+        tbody.append(tr);
+      }
+      table.append(tbody);
+      cweWrap.replaceChildren(table);
+    };
+    cweSearch.addEventListener('input', drawCwe);
+    drawCwe();
+    page.append(cweSearch, cweCount, cweWrap);
+
+    // 国内企業（Wikidata登録分）
+    page.append(el('h2', '', '国内サイバーセキュリティ関連企業（Wikidata登録分）'));
+    const grid = el('div', 'card-grid');
+    for (const [name, hq, inception, url] of companies) {
+      const card = el('article', 'card');
+      const link = el('a', 'button secondary', '登録情報を開く');
+      link.href = url; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(el('h3', '', name),
+        el('p', 'meta', `本社所在地（登録値）：${hq || 'データなし'}／設立（登録値）：${inception || 'データなし'}`),
+        el('p', 'meta', '出典：Wikidata（CC0 1.0）／取得日：2026-12-20。登録分のみの抽出で、国内事業者の網羅的な一覧ではありません。'),
+        link);
+      grid.append(card);
+    }
+    page.append(grid);
+
+    page.append(el('h2', '', '取り込んでいない情報と理由'));
+    for (const item of manifest.notLoaded) {
+      const card = el('article', 'card');
+      const link = el('a', 'button secondary', '公式ページを開く');
+      link.href = item.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(el('h3', '', item.name), el('p', '', item.reason), link);
+      page.append(card);
+    }
+  })().catch(() => {
+    status.textContent = '実データの読み込みに失敗しました（未取得）。時間をおいて再読み込みしてください。';
+  });
+}
+
 function renderRegions(): void {
   const page = el('section', '');
   page.append(el('h1', '', '地域別セキュリティ注意情報'), notice(),
@@ -463,7 +659,7 @@ function renderAi(): void {
 function renderSources(): void {
   const page = el('section', '');
   page.append(el('h1', '', 'データソース・更新状況'), notice(),
-    el('p', '', 'CISA KEV（CC0 1.0）は実データとして取り込み済みです。IPA、JPCERT/CC、JVN、警察庁は利用条件が確認できる範囲で扱い、確認できないものは公式リンクのみ掲載します。無断スクレイピングはしません。'),
+    el('p', '', 'CISA KEV（CC0 1.0）、FIRST EPSS（無料利用可・出典表示）、MITRE CWE（CWE Terms of Use）、Wikidata（CC0 1.0）は実データとして取り込み済みです。IPAは引用が出典明示で可能と案内されていますが資料の再配布は基本的に断られており、JPCERT/CCは引用・転載・再配布に広報への連絡が必要なため、どちらも公式リンクのみ掲載します。JVN・警察庁も利用条件が確認できる範囲で扱います。無断スクレイピングはしません。'),
     sourceCards());
   root.replaceChildren(page);
 }
@@ -481,6 +677,7 @@ function route(): void {
   const hash = location.hash;
   if (hash.startsWith('#/threats')) categorySearch('サイバー脅威情報', '脅威情報には必ず出典を付け、確認済み情報と未確認情報を区別します。', THREATS, '脅威で検索（例：フィッシング）');
   else if (hash.startsWith('#/kev')) renderKev();
+  else if (hash.startsWith('#/data')) renderData();
   else if (hash.startsWith('#/vulns')) categorySearch('脆弱性データベース', 'CVSSだけで危険度を判断せず、悪用状況や影響範囲も考慮します。', VULNS, '脆弱性で検索（例：CVE）');
   else if (hash.startsWith('#/incidents')) categorySearch('公開インシデント情報', '未確認情報を事実として掲載せず、被害者の個人情報は掲載しません。', INCIDENTS, 'インシデントで検索（例：漏えい）');
   else if (hash.startsWith('#/knowledge')) categorySearch('セキュリティ知識', '初心者向けから企業の担当者向けまで、レベル別に整理します。', KNOWLEDGE, '知識で検索（例：パスワード）');

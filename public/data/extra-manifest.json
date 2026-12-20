@@ -1,0 +1,63 @@
+{
+ "fetchedAt": "2026-12-20",
+ "datasets": [
+  {
+   "id": "epss-kev",
+   "title": "FIRST EPSS 悪用予測スコア（CISA KEV収録CVE分）",
+   "source": "FIRST EPSS（Exploit Prediction Scoring System）",
+   "sourceUrl": "https://www.first.org/epss/",
+   "license": "FIRST EPSS Usage Agreement（無料利用可、出典表示を要請）",
+   "licenseUrl": "https://www.first.org/epss/",
+   "modelVersion": "v2026.06.15",
+   "scoreDate": "2026-12-19T12:00:20Z",
+   "count": 1861,
+   "kevCount": 1861,
+   "missingCount": 0,
+   "file": "epss-kev.json",
+   "note": "EPSSは今後30日間に悪用される確率の推定値（予測）であり、悪用の確定情報ではありません。KEV収録CVEのうちEPSSスコアが公表されていた分のみ収録し、スコア未公表分は欠損として扱います。"
+  },
+  {
+   "id": "cwe",
+   "title": "MITRE CWE 弱点カタログ（弱点一覧）",
+   "source": "The MITRE Corporation CWE",
+   "sourceUrl": "https://cwe.mitre.org/",
+   "license": "CWE Terms of Use（研究・開発・商用利用可。MITREの著作権表示とライセンス文の再掲が条件）",
+   "licenseUrl": "https://cwe.mitre.org/about/termsofuse.html",
+   "catalogVersion": "5.1",
+   "catalogDate": "2026-12-16",
+   "count": 985,
+   "file": "cwe.json",
+   "copyright": "Copyright © 2006–2026, The MITRE Corporation. CWE is a trademark of The MITRE Corporation.",
+   "licenseText": "The MITRE Corporation hereby grants you a non-exclusive, royalty-free license to use CWE for research, development, and commercial purposes. Any copy you make for such purposes is authorized on the condition that you reproduce MITRE's copyright designation and this license in any such copy.",
+   "note": "弱点ID・名称・抽象度・状態のみ収録し、攻撃手法の詳細説明は収録していません。KEV件数はCISA KEV収録分から集計した値です。 KEVに現れるCWEのうち8件（CWE-19、189、254、255、264、310、388、399）は現行カタログの弱点一覧に含まれていないため、この一覧には表示されません。"
+  },
+  {
+   "id": "companies-wikidata",
+   "title": "日本のサイバーセキュリティ関連企業（Wikidata登録分）",
+   "source": "Wikidata",
+   "sourceUrl": "https://www.wikidata.org/",
+   "license": "CC0 1.0",
+   "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.ja",
+   "count": 4,
+   "file": "companies-wikidata.json",
+   "note": "Wikidataに業種がコンピュータセキュリティ等として登録され、所在国が日本と登録されている企業のみの抽出であり、国内事業者の網羅的な一覧ではありません。"
+  }
+ ],
+ "notLoaded": [
+  {
+   "name": "IPA 注意喚起・脆弱性対策情報",
+   "reason": "引用は出典明示で可能と公式に案内されていますが、公開ウェブサイト上での資料PDF再配布は基本的に断られており、一括データとしての再配布条件は確認できなかったため、公式リンクのみ掲載しています。",
+   "sourceUrl": "https://www.ipa.go.jp/siteinfo.html"
+  },
+  {
+   "name": "JPCERT/CC 注意喚起・レポート",
+   "reason": "引用・転載・再配布は広報への連絡・確認が必要と公式資料に明記されているため、公式リンクのみ掲載しています。",
+   "sourceUrl": "https://www.jpcert.or.jp/"
+  },
+  {
+   "name": "JVN 脆弱性レポート",
+   "reason": "一括再配布の利用条件を確認できなかったため、公式リンクのみ掲載しています。",
+   "sourceUrl": "https://jvn.jp/"
+  }
+ ]
+}

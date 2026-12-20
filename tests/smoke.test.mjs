@@ -32,3 +32,21 @@ test('KEVデータJSONが分割収録されている', () => {
   }
   assert.equal(total, manifest.count);
 });
+test('追加実データ（EPSS・CWE・企業）と出典表示がある', () => {
+  assert.match(main, /extra-manifest\.json/);
+  assert.match(main, /EPSS/);
+  assert.match(main, /推定値であり悪用の確定情報ではありません/);
+  const manifest = JSON.parse(readFileSync(new URL('../public/data/extra-manifest.json', import.meta.url), 'utf8'));
+  assert.equal(manifest.fetchedAt, '2026-12-20');
+  const epss = JSON.parse(readFileSync(new URL('../public/data/epss-kev.json', import.meta.url), 'utf8'));
+  const cwe = JSON.parse(readFileSync(new URL('../public/data/cwe.json', import.meta.url), 'utf8'));
+  const companies = JSON.parse(readFileSync(new URL('../public/data/companies-wikidata.json', import.meta.url), 'utf8'));
+  assert.equal(epss.length, manifest.datasets[0].count);
+  assert.ok(epss.length >= 1000);
+  for (const row of epss) { assert.equal(row.length, 3); assert.ok(row[1] >= 0 && row[1] <= 1); }
+  assert.equal(cwe.length, manifest.datasets[1].count);
+  assert.ok(cwe.length >= 900);
+  for (const row of cwe) assert.equal(row.length, 5);
+  assert.equal(companies.length, manifest.datasets[2].count);
+  assert.ok(manifest.notLoaded.length >= 3);
+});
