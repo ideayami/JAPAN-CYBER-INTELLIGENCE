@@ -4,11 +4,61 @@ const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app が見つかりません');
 
 const PREFECTURES = ['北海道','青森県','岩手県','宮城県','秋田県','山形県','福島県','茨城県','栃木県','群馬県','埼玉県','千葉県','東京都','神奈川県','新潟県','富山県','石川県','福井県','山梨県','長野県','岐阜県','静岡県','愛知県','三重県','滋賀県','京都府','大阪府','兵庫県','奈良県','和歌山県','鳥取県','島根県','岡山県','広島県','山口県','徳島県','香川県','愛媛県','高知県','福岡県','佐賀県','長崎県','熊本県','大分県','宮崎県','鹿児島県','沖縄県'];
-const THREATS = ['ランサムウェア','フィッシング','マルウェア','不正アクセス','DDoS攻撃','情報漏えい','アカウント乗っ取り','サプライチェーン攻撃','標的型攻撃','詐欺サイト'];
-const VULNS = ['CVE検索','CVSSスコア','影響製品・バージョン','修正プログラム','回避策','ベンダー公式情報','重要な脆弱性の通知'];
-const INCIDENTS = ['企業の情報漏えい','ランサムウェア被害','不正アクセス事案','サービス停止','個人情報流出','サプライチェーン被害','自治体・教育機関の被害'];
-const KNOWLEDGE = ['セキュリティの基礎知識','パスワード管理','多要素認証','フィッシング対策','ランサムウェア対策','データバックアップ','クラウドセキュリティ','アカウント保護','インシデント対応'];
-const COMPANIES = ['セキュリティ企業','セキュリティコンサルティング','SOCサービス','CSIRT支援','脆弱性診断事業者','セキュリティ教育事業者','インシデント対応支援'];
+interface CategoryItem { name: string; summary: string; sourceName: string; sourceUrl: string }
+const IPA10 = { sourceName: 'IPA「情報セキュリティ10大脅威 2025」', sourceUrl: 'https://www.ipa.go.jp/security/10threats/10threats2025.html' };
+const IPA_SME = { sourceName: 'IPA「中小企業の情報セキュリティ対策ガイドライン」', sourceUrl: 'https://www.ipa.go.jp/security/guide/sme/about.html' };
+const JPCERT_AT = { sourceName: 'JPCERT/CC 注意喚起', sourceUrl: 'https://www.jpcert.or.jp/at/' };
+const NPA = { sourceName: '警察庁 サイバー警察局', sourceUrl: 'https://www.npa.go.jp/bureau/cyber/' };
+const THREATS: CategoryItem[] = [
+  { name: 'ランサムウェア', summary: 'データを暗号化して復旧と引き換えに金銭を要求する攻撃。IPAの10大脅威2025でも組織向け脅威として取り上げられています。対策はバックアップの取得・保管、OSやソフトウェアの更新、不審な添付ファイルを開かないことです。', ...IPA10 },
+  { name: 'フィッシング', summary: '実在する組織を装ったメールやSMSで偽サイトへ誘導し、ID・パスワードやカード情報を盗む手口。警察庁とフィッシング対策協議会が注意喚起と対策を公開しています。リンクからではなく公式アプリ・ブックマークから開くことが基本です。', sourceName: '警察庁「フィッシング対策」', sourceUrl: 'https://www.npa.go.jp/bureau/cyber/countermeasures/phishing.html' },
+  { name: 'マルウェア', summary: 'ウイルスやトロイの木馬など、悪意のあるソフトウェアの総称。IPAはEmotet等のマルウェア関連情報と対策を公開しています。対策ソフトの更新と不審なファイルを実行しないことが基本です。', sourceName: 'IPA 情報セキュリティ', sourceUrl: 'https://www.ipa.go.jp/security/' },
+  { name: '不正アクセス', summary: '他人のID・パスワードを悪用するなどして、正当な権限なくシステムに侵入する行為。不正アクセス禁止法で禁止されており、警察庁が相談・通報窓口を公開しています。パスワードの使い回しを避け、多要素認証を設定してください。', ...NPA },
+  { name: 'DDoS攻撃', summary: '多数の機器から大量の通信を送り、Webサイトやサービスを利用不能にする攻撃。IPAの10大脅威でも取り上げられています。事業者は通信事業者やCDN等の緩和策を事前に検討してください。', ...IPA10 },
+  { name: '情報漏えい', summary: '個人情報や営業秘密が外部に流出すること。個人情報の漏えい等が発生した場合は、個人情報保護委員会への報告や本人通知が必要になる場合があります。手続きは委員会の公式ページで確認してください。', sourceName: '個人情報保護委員会「漏えい等の対応とお役立ち資料」', sourceUrl: 'https://www.ppc.go.jp/personalinfo/legal/leakAction/' },
+  { name: 'アカウント乗っ取り', summary: '盗まれた認証情報でSNSやメール等のアカウントを不正に操作される被害。対策は長く複雑なパスワード、使い回しの禁止、多要素認証、ログイン履歴の確認です。', ...IPA_SME },
+  { name: 'サプライチェーン攻撃', summary: '取引先や委託先、利用ソフトウェアを経由して標的組織に侵入する攻撃。IPAの10大脅威2025で組織向け脅威として取り上げられています。委託先のセキュリティ確認とソフトウェア更新が重要です。', ...IPA10 },
+  { name: '標的型攻撃', summary: '特定の組織や個人を狙い、業務を装ったメール等でマルウェアに感染させる攻撃。IPAの10大脅威でも取り上げられています。添付ファイルやリンクの確認、送信元ドメインの確認が基本対策です。', ...IPA10 },
+  { name: '詐欺サイト', summary: '実在の店舗や金融機関を装い、商品代金や個人情報をだまし取る偽サイト。フィッシング対策協議会が手口と対策を公開しています。URLのドメイン確認と、極端な値引きへの警戒が重要です。', sourceName: 'フィッシング対策協議会', sourceUrl: 'https://www.antiphishing.jp/' },
+];
+const VULNS: CategoryItem[] = [
+  { name: 'CVE検索', summary: 'CVEは脆弱性に付けられる共通の識別番号です。番号が分かれば、NVDやJVNで詳細と修正情報を横断的に確認できます。本サイトのKEV実データ画面でもCVE IDで検索できます。', sourceName: 'CVE Program（公式）', sourceUrl: 'https://www.cve.org/' },
+  { name: 'CVSSスコア', summary: 'CVSSは脆弱性の深刻度を0〜10で表す共通評価基準で、FIRSTが仕様を公開しています。スコアだけで判断せず、実際に悪用されているか（KEV収録の有無）や自組織の利用環境も合わせて優先順位を決めてください。', sourceName: 'FIRST CVSS', sourceUrl: 'https://www.first.org/cvss/' },
+  { name: '影響製品・バージョン', summary: '脆弱性の影響を受ける製品とバージョンは、JVNの脆弱性レポートやベンダーの公式発表で確認できます。自分の利用バージョンが該当するかを確認することが修正の第一歩です。', sourceName: 'JVN（Japan Vulnerability Notes）', sourceUrl: 'https://jvn.jp/' },
+  { name: '修正プログラム', summary: '脆弱性を直すためのベンダー提供の更新プログラムです。IPAは脆弱性対策情報を公開し、速やかな適用を呼びかけています。自動更新を有効にし、再起動が必要な更新は計画的に実施してください。', sourceName: 'IPA 脆弱性対策情報', sourceUrl: 'https://www.ipa.go.jp/security/vuln/' },
+  { name: '回避策', summary: '修正プログラムが提供されるまでの間、設定変更や機能停止などで影響を避ける方法です。JPCERT/CCの注意喚起やベンダー発表に回避策が示される場合があるため、公式情報を確認してください。', ...JPCERT_AT },
+  { name: 'ベンダー公式情報', summary: '製品ごとの脆弱性情報と修正状況は、開発元（ベンダー）の公式発表が一次情報です。JVNから各ベンダーの発表へたどることができます。非公式な情報だけで判断しないでください。', sourceName: 'JVN（Japan Vulnerability Notes）', sourceUrl: 'https://jvn.jp/' },
+  { name: '重要な脆弱性の通知', summary: '緊急性の高い脆弱性はJPCERT/CCが注意喚起として公開し、実際に悪用が確認されたものはCISA KEVに収録されます。本サイトのKEV実データ画面で検索できます。', ...JPCERT_AT },
+];
+const INCIDENTS: CategoryItem[] = [
+  { name: '企業の情報漏えい', summary: '企業から個人情報等が流出した事案。個人情報保護委員会は漏えい等発生時の報告・通知の手続きと資料を公開しています。個別事案は当該企業の公式発表で確認してください。', sourceName: '個人情報保護委員会「漏えい等の対応とお役立ち資料」', sourceUrl: 'https://www.ppc.go.jp/personalinfo/legal/leakAction/' },
+  { name: 'ランサムウェア被害', summary: '暗号化や情報窃取を伴う被害が国内でも公表されています。警察庁は相談・通報窓口を公開しており、被害時は警察への相談と、IPA・JPCERT/CCへの情報提供が案内されています。身代金の支払いは推奨されていません。', sourceName: '警察庁「サイバー事案に関する相談・通報窓口」', sourceUrl: 'https://www.npa.go.jp/bureau/cyber/soudan.html' },
+  { name: '不正アクセス事案', summary: '権限のない侵入が公表された事案。不正アクセスは法律で禁止され、警察庁が対策と相談窓口を公開しています。個別事案の内容は発表元の公式情報で確認してください。', ...NPA },
+  { name: 'サービス停止', summary: '攻撃や障害によりWebサービス等が停止した事案。原因や復旧見込みは運営事業者の公式発表が一次情報です。JPCERT/CCは重大な事案について注意喚起を公開する場合があります。', ...JPCERT_AT },
+  { name: '個人情報流出', summary: '氏名・連絡先等の個人情報が外部に出た事案。事業者は個人情報保護委員会への報告や本人通知が必要になる場合があります。手続きの詳細は委員会の公式ページで確認してください。', sourceName: '個人情報保護委員会「漏えい等の対応とお役立ち資料」', sourceUrl: 'https://www.ppc.go.jp/personalinfo/legal/leakAction/' },
+  { name: 'サプライチェーン被害', summary: '取引先経由の侵入で業務停止等に至った事案が公表されています。IPAはサプライチェーン全体の対策の重要性を10大脅威等で発信しています。', ...IPA10 },
+  { name: '自治体・教育機関の被害', summary: '自治体や学校等でもランサムウェア等の被害が公表されています。国家サイバー統括室が政府機関等の対策方針を公開しており、個別事案は各機関の公式発表で確認してください。', sourceName: '国家サイバー統括室', sourceUrl: 'https://www.cyber.go.jp/' },
+];
+const KNOWLEDGE: CategoryItem[] = [
+  { name: 'セキュリティの基礎知識', summary: 'IPAが個人・組織向けの対策情報と相談窓口を公開しています。まずはOS・ソフトの更新、対策ソフト、パスワード管理、バックアップの4つが基本です。', sourceName: 'IPA 情報セキュリティ', sourceUrl: 'https://www.ipa.go.jp/security/' },
+  { name: 'パスワード管理', summary: '長く複雑で、サービスごとに異なるパスワードを使うことが基本です。IPAの中小企業向けガイドラインでもアカウント管理が対策項目として示されています。パスワードマネージャーの利用も有効です。', ...IPA_SME },
+  { name: '多要素認証', summary: 'パスワードに加えて、認証アプリや生体認証など別の要素で本人確認する方法です。パスワードが漏れても不正ログインを防ぎやすくなります。対応サービスでは有効化してください。', ...IPA_SME },
+  { name: 'フィッシング対策', summary: 'メールやSMSのリンクからログイン情報を入力しないことが基本です。警察庁とフィッシング対策協議会が手口と見分け方を公開しています。', sourceName: '警察庁「フィッシング対策」', sourceUrl: 'https://www.npa.go.jp/bureau/cyber/countermeasures/phishing.html' },
+  { name: 'ランサムウェア対策', summary: 'バックアップをネットワークから切り離して保管すること、更新の適用、不審な添付ファイルを開かないことが柱です。IPAの10大脅威でも対策が示されています。', ...IPA10 },
+  { name: 'データバックアップ', summary: '重要なデータは定期的にコピーを取り、復元できるか確認することが重要です。ランサムウェア対策として、常時接続されていない媒体への保管が推奨されています。', ...IPA_SME },
+  { name: 'クラウドセキュリティ', summary: 'クラウド利用時は、アクセス権限の最小化、多要素認証、共有設定の確認が重要です。デジタル庁は政府情報システムのセキュリティ方針を公開しています。', sourceName: 'デジタル庁「サイバーセキュリティ」', sourceUrl: 'https://www.digital.go.jp/policies/security' },
+  { name: 'アカウント保護', summary: '不要なアカウントの削除、権限の見直し、ログイン通知の有効化が基本です。IPAのガイドラインでもアカウント管理が対策として示されています。', ...IPA_SME },
+  { name: 'インシデント対応', summary: '被害が疑われる場合は、ネットワークからの切り離し、証拠の保全、関係機関への相談が初動です。JPCERT/CCはインシデント対応の考え方と依頼・相談の窓口を公開しています。', sourceName: 'JPCERT/CC「インシデント対応とは」', sourceUrl: 'https://www.jpcert.or.jp/ir/' },
+];
+const COMPANIES: CategoryItem[] = [
+  { name: 'セキュリティ企業', summary: 'セキュリティ製品やサービスを提供する事業者の総称です。選定時は提供範囲、実績、サポート体制を公式情報で確認してください。本サイトでは根拠のないランキングは行いません。', ...IPA_SME },
+  { name: 'セキュリティコンサルティング', summary: '対策方針の策定やリスク評価を支援するサービスです。IPAは中小企業向けに、対策の進め方を示すガイドラインを公開しており、相談前の整理に使えます。', ...IPA_SME },
+  { name: 'SOCサービス', summary: 'Security Operations Centerの略で、ログや通信を監視して異常を検知・通知する運用サービスです。監視範囲、通知方法、対応時間は事業者ごとに異なるため契約前に確認してください。', ...JPCERT_AT },
+  { name: 'CSIRT支援', summary: 'CSIRTは組織内のインシデント対応チームです。JPCERT/CCは国内CSIRTの連携やインシデント対応に関する情報を公開しています。', sourceName: 'JPCERT/CC', sourceUrl: 'https://www.jpcert.or.jp/' },
+  { name: '脆弱性診断事業者', summary: 'システムの脆弱性を点検するサービスです。診断は自組織が管理する対象に対して、契約と許可の範囲内でのみ実施してください。他者システムへの無許可診断は行ってはいけません。', sourceName: 'IPA 脆弱性対策情報', sourceUrl: 'https://www.ipa.go.jp/security/vuln/' },
+  { name: 'セキュリティ教育事業者', summary: '従業員向け研修やeラーニングを提供する事業者です。IPAは組織向けの教育・啓発に関する資料を公開しており、研修内容の参考になります。', sourceName: 'IPA 情報セキュリティ関連ガイド', sourceUrl: 'https://www.ipa.go.jp/security/guide/' },
+  { name: 'インシデント対応支援', summary: '被害発生時の調査・復旧を支援するサービスです。公的窓口としてJPCERT/CCの相談・情報提供や、警察庁の相談・通報窓口も利用できます。', sourceName: 'JPCERT/CC「インシデント対応とは」', sourceUrl: 'https://www.jpcert.or.jp/ir/' },
+];
 
 const SOURCES = [
   { name: 'CISA KEV（悪用確認済み脆弱性）', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', note: '米国CISAが公開する、実際に悪用が確認された脆弱性1,861件（2026-12-20取得、CC0 1.0）。検索・絞り込みは「KEV実データ」画面で利用できます。' },
@@ -107,7 +157,7 @@ function renderHome(): void {
   root.replaceChildren(page);
 }
 
-function categorySearch(title: string, lead: string, items: string[], placeholder: string): void {
+function categorySearch(title: string, lead: string, items: CategoryItem[], placeholder: string): void {
   const page = el('section', '');
   page.append(el('h1', '', title), notice(), el('p', '', lead));
   const search = el('input', 'input');
@@ -118,10 +168,13 @@ function categorySearch(title: string, lead: string, items: string[], placeholde
   const draw = () => {
     list.replaceChildren();
     const q = search.value.trim();
-    for (const item of items.filter((i) => !q || i.includes(q))) {
+    for (const item of items.filter((i) => !q || i.name.includes(q) || i.summary.includes(q))) {
       const card = el('article', 'card');
-      card.append(el('h3', '', item), el('p', '', '公式注意喚起・対策情報：未取得（公式情報で確認）'),
-        el('p', 'meta', '出典・公開日時・確認状態：未確認。未確認情報を事実として掲載しません。'));
+      const link = el('a', 'button secondary', '出典（公式ページ）を開く');
+      link.href = item.sourceUrl; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(el('h3', '', item.name), el('p', '', item.summary),
+        el('p', 'meta', `出典：${item.sourceName}／確認日：2026-12-20／確認状態：公式情報で確認`),
+        link);
       list.append(card);
     }
     if (!list.children.length) list.append(el('p', '', '該当する項目がありません。'));
@@ -318,7 +371,12 @@ function renderRegions(): void {
     list.replaceChildren();
     for (const pref of PREFECTURES.filter((p) => p.includes(search.value.trim()))) {
       const card = el('article', 'card');
-      card.append(el('h3', '', pref), el('p', '', '地域別注意情報：未取得（公式注意喚起で確認）'));
+      const link = el('a', 'button secondary', '相談・通報窓口（警察庁）を開く');
+      link.href = 'https://www.npa.go.jp/bureau/cyber/soudan.html'; link.target = '_blank'; link.rel = 'noopener noreferrer';
+      card.append(el('h3', '', pref),
+        el('p', '', 'サイバー事案の相談・通報は、各都道府県警察のサイバー犯罪相談窓口で受け付けています。警察庁が窓口の一覧を公開しています。'),
+        el('p', 'meta', '出典：警察庁「サイバー事案に関する相談・通報窓口」／確認日：2026-12-20／確認状態：公式情報で確認（県別の注意喚起一覧は本サイト未集約）'),
+        link);
       list.append(card);
     }
     if (!list.children.length) list.append(el('p', '', '該当する都道府県がありません。'));
