@@ -1,0 +1,34 @@
+{
+ "title": "CISA Catalog of Known Exploited Vulnerabilities（悪用が確認された脆弱性カタログ）",
+ "source": "Cybersecurity and Infrastructure Security Agency (CISA), U.S. Department of Homeland Security",
+ "sourceUrl": "https://www.cisa.gov/known-exploited-vulnerabilities-catalog",
+ "feedUrl": "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
+ "license": "CC0 1.0（CISA KEV database license）",
+ "licenseUrl": "https://www.cisa.gov/sites/default/files/licenses/kev/license.txt",
+ "catalogVersion": "2026.12.18",
+ "dateReleased": "2026-12-18T19:46:51.5617Z",
+ "fetchedAt": "2026-12-20",
+ "count": 1861,
+ "dateAddedFrom": "2021-11-03",
+ "dateAddedTo": "2026-12-18",
+ "fields": [
+  "cveID",
+  "vendorProject",
+  "product",
+  "vulnerabilityName",
+  "dateAdded",
+  "dueDate",
+  "knownRansomwareCampaignUse",
+  "cwes"
+ ],
+ "note": "防御専用のため、攻撃手法の詳細と対応手順の詳細は収録していません。dueDateは米連邦機関向けの対応期限です。",
+ "chunks": [
+  "kev-01.json",
+  "kev-02.json",
+  "kev-03.json",
+  "kev-04.json",
+  "kev-05.json",
+  "kev-06.json",
+  "kev-07.json"
+ ]
+}
