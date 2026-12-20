@@ -90,6 +90,9 @@ app.innerHTML = `
         <a href="#/vulns">脆弱性</a>
         <a href="#/kev">KEV実データ</a>
         <a href="#/data">実データ</a>
+        <a href="#/radar">リスクレーダー</a>
+        <a href="#/map">脅威マップ</a>
+        <a href="#/check">自己診断</a>
         <a href="#/incidents">インシデント</a>
         <a href="#/knowledge">セキュリティ知識</a>
         <a href="#/companies">セキュリティ企業</a>
@@ -142,6 +145,9 @@ function renderHome(): void {
     ['脆弱性データベース', 'CVE・修正情報への案内', '#/vulns'],
     ['悪用確認済み脆弱性（実データ）', 'CISA KEV 1,861件を検索・絞り込み（2026-12-20取得）', '#/kev'],
     ['実データ（EPSS・CWE・企業）', '悪用予測スコア1,861件、弱点カタログ985件、国内企業（登録分）', '#/data'],
+    ['リスクレーダー', 'KEV・EPSS実データから直近の悪用確認動向を集計', '#/radar'],
+    ['脅威マップ', '脅威の種類×対象×主な対策の全体像', '#/map'],
+    ['セキュリティ自己診断', 'IPA等の公式対策に基づく確認チェック（ブラウザ内のみ）', '#/check'],
     ['公開インシデント情報', '公表された被害事例', '#/incidents'],
     ['セキュリティ知識', '基礎から企業担当者向けまで', '#/knowledge'],
     ['セキュリティ企業検索', '専門サービス事業者', '#/companies'],
@@ -555,6 +561,230 @@ function renderData(): void {
   });
 }
 
+
+function barRow(label: string, value: number, max: number, suffix: string): HTMLElement {
+  const row = el('div', 'bar-row');
+  const track = el('div', 'bar-track');
+  const fill = el('div', 'bar-fill');
+  fill.style.width = `${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%`;
+  track.append(fill);
+  row.append(el('span', 'bar-label', label), track, el('span', 'bar-value', `${value.toLocaleString()}${suffix}`));
+  return row;
+}
+
+function renderRadar(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', 'リスクレーダー（KEV・EPSS実データ集計）'), notice(),
+    el('p', '', 'CISA KEV（実際に悪用が確認された脆弱性）とFIRST EPSS（悪用確率の推定値）の収録データから、直近の追加動向と優先対応の目安を集計します。これは米国のカタログの集計であり、日本国内の被害件数ではありません。EPSSは推定値であり、悪用の確定情報ではありません。'));
+  const status = el('p', 'meta', '実データを読み込んでいます…');
+  page.append(status);
+  root.replaceChildren(page);
+  (async () => {
+    const [kev, epss] = await Promise.all([
+      loadKev(),
+      (await fetch('./data/epss-kev.json')).json() as Promise<EpssRow[]>,
+    ]);
+    const { manifest, rows } = kev;
+    const epssById = new Map(epss.map((r) => [r[0], r[1]]));
+    const ref = manifest.dateAddedTo;
+    const refTime = Date.parse(ref);
+    const within = (days: number) => rows.filter((r) => refTime - Date.parse(r[4]) <= days * 86400000 && Date.parse(r[4]) <= refTime).length;
+    const ransom = rows.filter((r) => r[6] === 'Known').length;
+    const highEpss = epss.filter((r) => r[1] >= 0.5).length;
+    status.remove();
+    page.append(el('p', 'meta', `出典：CISA KEV（CC0 1.0、取得日 ${manifest.fetchedAt}、カタログ版 ${manifest.catalogVersion}）／FIRST EPSS（無料利用可・出典表示）。集計基準日（KEV追加日の最新）：${ref}。確認状態：収録データからの集計（推計ではなく件数集計。EPSSのみ推定値）。`));
+    const stats = el('div', 'card-grid');
+    for (const [value, label] of [
+      [within(30).toLocaleString(), `直近30日にKEVへ追加（〜${ref}）`],
+      [within(90).toLocaleString(), '直近90日にKEVへ追加'],
+      [within(365).toLocaleString(), '直近365日にKEVへ追加'],
+      [`${Math.round((ransom / rows.length) * 1000) / 10}%`, `ランサムウェア利用確認あり（${ransom.toLocaleString()}件）`],
+      [highEpss.toLocaleString(), 'EPSS 0.5以上（推定）'],
+      [rows.length.toLocaleString(), 'KEV収録総数'],
+    ] as Array<[string, string]>) {
+      const card = el('article', 'card stat-card');
+      card.append(el('p', 'stat-value', value), el('p', 'stat-label', label));
+      stats.append(card);
+    }
+    page.append(stats);
+
+    const byYear = new Map<string, number>();
+    for (const r of rows) byYear.set(r[4].slice(0, 4), (byYear.get(r[4].slice(0, 4)) ?? 0) + 1);
+    const years = [...byYear.entries()].sort();
+    const yearCard = el('article', 'card');
+    yearCard.append(el('h2', '', 'KEV追加年別の件数'));
+    const maxYear = Math.max(...years.map(([, n]) => n));
+    for (const [y, n] of years) yearCard.append(barRow(y, n, maxYear, '件'));
+    page.append(yearCard);
+
+    const vendorCounts = new Map<string, number>();
+    for (const r of rows) vendorCounts.set(r[1], (vendorCounts.get(r[1]) ?? 0) + 1);
+    const topVendors = [...vendorCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const vendorCard = el('article', 'card');
+    vendorCard.append(el('h2', '', 'ベンダー別 KEV件数 上位10'),
+      el('p', 'meta', '件数が多いことは、そのベンダーの製品が危険であることを直接意味しません。利用製品が該当するかを確認する入口として使ってください。'));
+    const maxVendor = topVendors[0]?.[1] ?? 0;
+    for (const [name, n] of topVendors) vendorCard.append(barRow(name, n, maxVendor, '件'));
+    page.append(vendorCard);
+
+    page.append(el('h2', '', '直近に追加された悪用確認済み脆弱性（新しい順・上位20件）'));
+    const recent = [...rows].sort((a, b) => b[4].localeCompare(a[4]) || a[0].localeCompare(b[0])).slice(0, 20);
+    const wrap = el('div', 'table-wrap');
+    const table = el('table', 'data-table');
+    const head = el('tr', '');
+    for (const h of ['CVE ID', 'ベンダー', '製品', '追加日', 'EPSS（推定）', 'ランサムウェア利用']) head.append(el('th', '', h));
+    const thead = el('thead', ''); thead.append(head); table.append(thead);
+    const tbody = el('tbody', '');
+    for (const r of recent) {
+      const tr = el('tr', '');
+      const cell = el('td', '');
+      const link = el('a', '', r[0]);
+      link.href = `https://nvd.nist.gov/vuln/detail/${r[0]}`;
+      link.target = '_blank'; link.rel = 'noopener noreferrer';
+      cell.append(link); tr.append(cell);
+      const score = epssById.get(r[0]);
+      tr.append(el('td', '', r[1]), el('td', '', r[2]), el('td', '', r[4]),
+        el('td', '', score === undefined ? 'データなし' : score.toFixed(5)),
+        el('td', '', r[6] === 'Known' ? '確認あり' : '不明'));
+      tbody.append(tr);
+    }
+    table.append(tbody); wrap.append(table);
+    page.append(wrap, el('p', 'meta', '全件の検索・絞り込みは「KEV実データ」「実データ」画面で利用できます。国内の注意喚起はIPA・JPCERT/CCの公式ページで確認してください。'));
+  })().catch(() => { status.textContent = '実データの読み込みに失敗しました（未取得）。時間をおいて再読み込みしてください。'; });
+}
+
+const THREAT_MAP: Array<{ name: string; target: string; defense: string; href: string }> = [
+  { name: 'ランサムウェア', target: '組織・個人', defense: '切り離したバックアップ、更新、不審な添付ファイルを開かない', href: '#/knowledge' },
+  { name: 'フィッシング', target: '個人・組織', defense: 'リンクからではなく公式アプリ・ブックマークから開く', href: '#/knowledge' },
+  { name: 'マルウェア', target: '個人・組織', defense: '対策ソフトとOSの更新、不審なファイルを実行しない', href: '#/knowledge' },
+  { name: '不正アクセス', target: '組織・個人', defense: 'パスワード使い回し禁止、多要素認証', href: '#/check' },
+  { name: 'DDoS攻撃', target: '組織（事業者）', defense: '通信事業者・CDN等の緩和策を事前に検討', href: '#/companies' },
+  { name: '情報漏えい', target: '組織', defense: 'アクセス権限の最小化、漏えい時の報告手続き確認', href: '#/incidents' },
+  { name: 'アカウント乗っ取り', target: '個人・組織', defense: '長く異なるパスワード、多要素認証、ログイン履歴確認', href: '#/check' },
+  { name: 'サプライチェーン攻撃', target: '組織', defense: '委託先のセキュリティ確認、ソフトウェア更新', href: '#/vulns' },
+  { name: '標的型攻撃', target: '組織', defense: '添付・リンクと送信元ドメインの確認', href: '#/threats' },
+  { name: '詐欺サイト', target: '個人', defense: 'URLのドメイン確認、極端な値引きへの警戒', href: '#/threats' },
+];
+
+function renderMap(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', '脅威マップ（種類×対象×主な対策）'), notice(),
+    el('p', '', 'IPA・警察庁等の公式情報で確認した脅威の種類を、主な対象と対策の入口で整理した全体像です。地域別の被害件数や攻撃元の推定は、公式データが確認できないため表示しません（未集約）。各脅威の詳細と出典は「脅威情報」画面で確認できます。'));
+  const filter = el('select', 'input');
+  filter.setAttribute('aria-label', '対象で絞り込み');
+  for (const v of ['すべて', '個人', '組織']) {
+    const o = el('option', '', v === 'すべて' ? '対象：すべて' : `対象に「${v}」を含む`);
+    o.value = v; filter.append(o);
+  }
+  const grid = el('div', 'card-grid');
+  const count = el('p', 'meta', '');
+  const draw = () => {
+    grid.replaceChildren();
+    const items = THREAT_MAP.filter((t) => filter.value === 'すべて' || t.target.includes(filter.value));
+    count.textContent = `表示 ${items.length}件（全${THREAT_MAP.length}件）／確認日：2026-12-20／確認状態：公式情報で確認した脅威分類の整理`;
+    for (const t of items) {
+      const threat = THREATS.find((x) => x.name === t.name);
+      const card = el('article', 'card');
+      const link = el('a', 'button secondary', '対策の入口を開く'); link.href = t.href;
+      card.append(el('h3', '', t.name),
+        el('p', 'meta', `主な対象：${t.target}`),
+        el('p', '', `主な対策：${t.defense}`),
+        el('p', 'meta', threat ? `出典：${threat.sourceName}` : '出典：未確認'),
+        link);
+      grid.append(card);
+    }
+  };
+  filter.addEventListener('change', draw);
+  draw();
+  page.append(filter, count, grid,
+    el('p', 'meta', '悪用が確認された脆弱性の実データは「リスクレーダー」「KEV実データ」画面、都道府県別の相談窓口は「地域別」画面で確認できます。'));
+  root.replaceChildren(page);
+}
+
+interface CheckItem { id: string; group: string; label: string; action: string; sourceName: string; sourceUrl: string }
+const CHECK_ITEMS: CheckItem[] = [
+  { id: 'os-update', group: '基本対策', label: 'OS・ソフトウェアの自動更新を有効にしている', action: '自動更新を有効化し、再起動が必要な更新を計画的に適用する', ...IPA_SME },
+  { id: 'antivirus', group: '基本対策', label: '対策ソフトを導入し、定義・プログラムを更新している', action: '対策ソフトの状態と更新を確認する', sourceName: 'IPA 情報セキュリティ', sourceUrl: 'https://www.ipa.go.jp/security/' },
+  { id: 'password', group: 'アカウント', label: 'サービスごとに異なる、長く複雑なパスワードを使っている', action: '使い回しをやめ、パスワードマネージャーの利用を検討する', ...IPA_SME },
+  { id: 'mfa', group: 'アカウント', label: '対応サービスで多要素認証を有効にしている', action: 'メール・金融・管理者アカウントから多要素認証を有効化する', ...IPA_SME },
+  { id: 'phishing', group: 'アカウント', label: 'メール・SMSのリンクからログイン情報を入力しない運用にしている', action: '公式アプリ・ブックマークから開く手順を共有する', sourceName: '警察庁「フィッシング対策」', sourceUrl: 'https://www.npa.go.jp/bureau/cyber/countermeasures/phishing.html' },
+  { id: 'backup', group: 'バックアップ・復旧', label: '重要なデータを定期的にバックアップしている', action: 'バックアップの対象・頻度・保管場所を決める', ...IPA_SME },
+  { id: 'backup-offline', group: 'バックアップ・復旧', label: 'バックアップの一部を常時接続されていない媒体・場所に保管している', action: 'ネットワークから切り離したコピーを用意する', ...IPA10 },
+  { id: 'restore-test', group: 'バックアップ・復旧', label: 'バックアップから復元できるか確認したことがある', action: '小さな範囲で復元テストを実施する', ...IPA_SME },
+  { id: 'access', group: '組織の管理', label: 'アカウントとアクセス権限を棚卸しし、不要なものを削除している', action: '退職者・不要アカウントと過剰な権限を見直す', ...IPA_SME },
+  { id: 'vuln-check', group: '組織の管理', label: '利用製品の脆弱性情報（JVN・ベンダー発表）を確認する担当・手順がある', action: 'KEV・JVNを確認する頻度と担当を決める', sourceName: 'JVN（Japan Vulnerability Notes）', sourceUrl: 'https://jvn.jp/' },
+  { id: 'incident-plan', group: '組織の管理', label: '被害が疑われる場合の連絡先（警察・JPCERT/CC等）と初動を決めている', action: '切り離し・証拠保全・相談先を文書化する', sourceName: 'JPCERT/CC「インシデント対応とは」', sourceUrl: 'https://www.jpcert.or.jp/ir/' },
+  { id: 'education', group: '組織の管理', label: '従業員・家族へ不審メール等の注意点を共有している', action: 'IPA等の公式資料を使って短く共有する', sourceName: 'IPA 情報セキュリティ関連ガイド', sourceUrl: 'https://www.ipa.go.jp/security/guide/' },
+];
+
+function renderCheck(): void {
+  const page = el('section', '');
+  page.append(el('h1', '', 'セキュリティ自己診断'), notice(),
+    el('p', '', 'IPA・警察庁・JPCERT/CC等の公式対策に基づく確認チェックです。回答はこのブラウザ内にのみ保存され、送信されません。個人情報・認証情報は入力しないでください。結果は監査・認証や安全性の保証ではありません（自己確認の目安）。'));
+  const key = 'japan-cyber-intelligence:self-check';
+  let answers: Record<string, string> = {};
+  try { answers = JSON.parse(localStorage.getItem(key) ?? '{}') as Record<string, string>; } catch { answers = {}; }
+  const result = el('div', 'card notice');
+  const list = el('div', '');
+  const selects = new Map<string, HTMLSelectElement>();
+  const drawResult = () => {
+    let earned = 0; let applicable = 0;
+    const todo: CheckItem[] = [];
+    for (const item of CHECK_ITEMS) {
+      const v = answers[item.id] ?? '';
+      if (v === 'done') { earned += 1; applicable += 1; }
+      else if (v === 'partial') { earned += 0.5; applicable += 1; todo.push(item); }
+      else if (v === 'todo') { applicable += 1; todo.push(item); }
+    }
+    const answered = CHECK_ITEMS.filter((i) => answers[i.id]).length;
+    result.replaceChildren(
+      el('h2', '', applicable ? `実施状況スコア：${Math.round((earned / applicable) * 100)}%（回答 ${answered}/${CHECK_ITEMS.length}件、該当なしを除く）` : 'まだ回答がありません'),
+      el('p', 'meta', 'スコアは自己申告に基づく目安であり、第三者による確認済み評価ではありません。'),
+    );
+    if (todo.length) {
+      result.append(el('h3', '', '優先して確認・実施すること'));
+      const ul = el('ol', 'rank-list');
+      for (const item of todo) ul.append(el('li', '', `${item.label} → ${item.action}（出典：${item.sourceName}）`));
+      result.append(ul);
+    } else if (applicable) {
+      result.append(el('p', '', '回答済みの項目はすべて実施済みです。定期的な見直しを続けてください。'));
+    }
+  };
+  let lastGroup = '';
+  for (const item of CHECK_ITEMS) {
+    if (item.group !== lastGroup) { list.append(el('h2', '', item.group)); lastGroup = item.group; }
+    const card = el('article', 'card check-card');
+    const sel = el('select', 'input');
+    sel.setAttribute('aria-label', item.label);
+    for (const [v, label] of [['', '未回答'], ['done', '実施済み'], ['partial', '一部実施'], ['todo', '未実施'], ['na', '該当なし']] as const) {
+      const o = el('option', '', label); o.value = v; sel.append(o);
+    }
+    sel.value = answers[item.id] ?? '';
+    selects.set(item.id, sel);
+    sel.addEventListener('change', () => {
+      if (sel.value) answers[item.id] = sel.value; else delete answers[item.id];
+      localStorage.setItem(key, JSON.stringify(answers));
+      drawResult();
+    });
+    const src = el('a', '', '出典（公式ページ）');
+    src.href = item.sourceUrl; src.target = '_blank'; src.rel = 'noopener noreferrer';
+    card.append(el('p', '', item.label), sel, el('p', 'meta', `出典：${item.sourceName}／確認日：2026-12-20`), src);
+    list.append(card);
+  }
+  const reset = el('button', 'button secondary', '回答をすべて消去');
+  reset.type = 'button';
+  reset.addEventListener('click', () => {
+    if (!window.confirm('自己診断の回答をすべて消去しますか？')) return;
+    answers = {};
+    localStorage.removeItem(key);
+    for (const sel of selects.values()) sel.value = '';
+    drawResult();
+  });
+  drawResult();
+  page.append(result, list, reset);
+  root.replaceChildren(page);
+}
+
 function renderRegions(): void {
   const page = el('section', '');
   page.append(el('h1', '', '地域別セキュリティ注意情報'), notice(),
@@ -678,6 +908,9 @@ function route(): void {
   if (hash.startsWith('#/threats')) categorySearch('サイバー脅威情報', '脅威情報には必ず出典を付け、確認済み情報と未確認情報を区別します。', THREATS, '脅威で検索（例：フィッシング）');
   else if (hash.startsWith('#/kev')) renderKev();
   else if (hash.startsWith('#/data')) renderData();
+  else if (hash.startsWith('#/radar')) renderRadar();
+  else if (hash.startsWith('#/map')) renderMap();
+  else if (hash.startsWith('#/check')) renderCheck();
   else if (hash.startsWith('#/vulns')) categorySearch('脆弱性データベース', 'CVSSだけで危険度を判断せず、悪用状況や影響範囲も考慮します。', VULNS, '脆弱性で検索（例：CVE）');
   else if (hash.startsWith('#/incidents')) categorySearch('公開インシデント情報', '未確認情報を事実として掲載せず、被害者の個人情報は掲載しません。', INCIDENTS, 'インシデントで検索（例：漏えい）');
   else if (hash.startsWith('#/knowledge')) categorySearch('セキュリティ知識', '初心者向けから企業の担当者向けまで、レベル別に整理します。', KNOWLEDGE, '知識で検索（例：パスワード）');

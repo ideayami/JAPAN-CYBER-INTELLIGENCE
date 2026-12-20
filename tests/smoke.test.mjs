@@ -50,3 +50,12 @@ test('追加実データ（EPSS・CWE・企業）と出典表示がある', () =
   assert.equal(companies.length, manifest.datasets[2].count);
   assert.ok(manifest.notLoaded.length >= 3);
 });
+test('リスクレーダー・脅威マップ・自己診断がある', () => {
+  assert.match(main, /renderRadar/);
+  assert.match(main, /renderMap/);
+  assert.match(main, /renderCheck/);
+  assert.match(main, /日本国内の被害件数ではありません/);
+  assert.match(main, /自己申告に基づく目安/);
+  assert.match(main, /地域別の被害件数や攻撃元の推定は/);
+  assert.doesNotMatch(main, /github/i);
+});
