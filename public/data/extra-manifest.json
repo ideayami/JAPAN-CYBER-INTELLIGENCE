@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-20",
+ "fetchedAt": "2026-12-21",
  "datasets": [
   {
    "id": "epss-kev",
@@ -9,7 +9,7 @@
    "license": "FIRST EPSS Usage Agreement（無料利用可、出典表示を要請）",
    "licenseUrl": "https://www.first.org/epss/",
    "modelVersion": "v2026.06.15",
-   "scoreDate": "2026-12-19T12:00:20Z",
+   "scoreDate": "2026-12-20T12:00:21Z",
    "count": 1861,
    "kevCount": 1861,
    "missingCount": 0,

@@ -37,7 +37,8 @@ test('追加実データ（EPSS・CWE・企業）と出典表示がある', () =
   assert.match(main, /EPSS/);
   assert.match(main, /推定値であり悪用の確定情報ではありません/);
   const manifest = JSON.parse(readFileSync(new URL('../public/data/extra-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.fetchedAt, '2026-12-20');
+  assert.equal(manifest.fetchedAt, '2026-12-21');
+  assert.equal(manifest.datasets[0].scoreDate, '2026-12-20T12:00:21Z');
   const epss = JSON.parse(readFileSync(new URL('../public/data/epss-kev.json', import.meta.url), 'utf8'));
   const cwe = JSON.parse(readFileSync(new URL('../public/data/cwe.json', import.meta.url), 'utf8'));
   const companies = JSON.parse(readFileSync(new URL('../public/data/companies-wikidata.json', import.meta.url), 'utf8'));

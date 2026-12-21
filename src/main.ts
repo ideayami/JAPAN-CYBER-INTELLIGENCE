@@ -62,7 +62,7 @@ const COMPANIES: CategoryItem[] = [
 
 const SOURCES = [
   { name: 'CISA KEV（悪用確認済み脆弱性）', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', note: '米国CISAが公開する、実際に悪用が確認された脆弱性1,861件（2026-12-20取得、CC0 1.0）。検索・絞り込みは「KEV実データ」画面で利用できます。' },
-  { name: 'FIRST EPSS（悪用予測スコア）', url: 'https://www.first.org/epss/', note: '今後30日間に悪用される確率の推定値。KEV収録CVE 1,861件分を取り込み済み（2026-12-20取得、無料利用可・出典表示）。「実データ」画面で確認できます。' },
+  { name: 'FIRST EPSS（悪用予測スコア）', url: 'https://www.first.org/epss/', note: '今後30日間に悪用される確率の推定値。KEV収録CVE 1,861件分を取り込み済み（2026-12-21取得・スコア日2026-12-20、無料利用可・出典表示）。「実データ」画面で確認できます。' },
   { name: 'MITRE CWE（弱点カタログ）', url: 'https://cwe.mitre.org/', note: '脆弱性の種類（弱点）985件を取り込み済み（2026-12-20取得、CWE Terms of Use）。「実データ」画面で検索できます。' },
   { name: 'Wikidata（国内セキュリティ企業・登録分）', url: 'https://www.wikidata.org/', note: '業種と所在国が登録されている国内企業のみの抽出（CC0 1.0）。網羅的な事業者一覧ではありません。' },
   { name: 'IPA', url: 'https://www.ipa.go.jp/security/', note: '情報セキュリティ・注意喚起' },
@@ -294,7 +294,8 @@ function renderKev(): void {
     for (const [v, label] of [['added', '追加日の新しい順'], ['due', '対応期限の早い順'], ['vendor', 'ベンダー名順']] as const) {
       const o = el('option', '', label); o.value = v; sortSel.append(o);
     }
-    controls.append(search, vendorSel, ransomSel, yearSel, sortSel);
+    const csvBtn = el('button', 'button secondary', '絞り込み結果をCSVで保存'); csvBtn.type = 'button';
+    controls.append(search, vendorSel, ransomSel, yearSel, sortSel, csvBtn);
 
     const countLine = el('p', 'meta', '');
     const tableWrap = el('div', 'table-wrap');
@@ -359,6 +360,22 @@ function renderKev(): void {
     }
     prev.addEventListener('click', () => { pageNo -= 1; draw(); });
     next.addEventListener('click', () => { pageNo += 1; draw(); });
+    csvBtn.addEventListener('click', () => {
+      const esc = (v: string) => `"${v.replace(/"/g, '""')}"`;
+      const lines = [
+        `# 出典：${manifest.source}「${manifest.title}」（${manifest.sourceUrl}）`,
+        `# 取得日：${manifest.fetchedAt}／カタログ版：${manifest.catalogVersion}／利用条件：${manifest.license}`,
+        '# 対応期限は米連邦機関向けです。ランサムウェア利用は確認あり（Known）／不明（Unknown）の区別です。',
+        ['CVE ID', 'ベンダー', '製品', '脆弱性名', '追加日', '対応期限（米連邦機関向け）', 'ランサムウェア利用', 'CWE'].map(esc).join(','),
+        ...filtered().map((r) => r.map(esc).join(',')),
+      ];
+      const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const a = el('a', '');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'cisa-kev-filtered.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
     draw();
 
     status.remove();
