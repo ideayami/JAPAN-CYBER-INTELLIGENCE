@@ -62,7 +62,7 @@ const COMPANIES: CategoryItem[] = [
 
 const SOURCES = [
   { name: 'CISA KEV（悪用確認済み脆弱性）', url: 'https://www.cisa.gov/known-exploited-vulnerabilities-catalog', note: '米国CISAが公開する、実際に悪用が確認された脆弱性1,861件（2026-12-20取得、CC0 1.0）。検索・絞り込みは「KEV実データ」画面で利用できます。' },
-  { name: 'FIRST EPSS（悪用予測スコア）', url: 'https://www.first.org/epss/', note: '今後30日間に悪用される確率の推定値。KEV収録CVE 1,861件分を取り込み済み（2026-12-21取得・スコア日2026-12-20、無料利用可・出典表示）。「実データ」画面で確認できます。' },
+  { name: 'FIRST EPSS（悪用予測スコア）', url: 'https://www.first.org/epss/', note: '今後30日間に悪用される確率の推定値。KEV収録CVE 1,861件分を取り込み済み（2026-12-22取得・スコア日2026-12-21、無料利用可・出典表示）。「実データ」画面で確認できます。' },
   { name: 'MITRE CWE（弱点カタログ）', url: 'https://cwe.mitre.org/', note: '脆弱性の種類（弱点）985件を取り込み済み（2026-12-20取得、CWE Terms of Use）。「実データ」画面で検索できます。' },
   { name: 'Wikidata（国内セキュリティ企業・登録分）', url: 'https://www.wikidata.org/', note: '業種と所在国が登録されている国内企業のみの抽出（CC0 1.0）。網羅的な事業者一覧ではありません。' },
   { name: 'IPA', url: 'https://www.ipa.go.jp/security/', note: '情報セキュリティ・注意喚起' },
@@ -390,6 +390,7 @@ function renderKev(): void {
 interface ExtraDataset {
   id: string; title: string; source: string; sourceUrl: string;
   license: string; licenseUrl: string; count: number; file: string; note: string;
+  fetchedAt?: string;
   modelVersion?: string; scoreDate?: string; catalogVersion?: string; catalogDate?: string;
   copyright?: string; licenseText?: string;
 }
@@ -432,7 +433,7 @@ function renderData(): void {
       ].filter(Boolean).join('／');
       meta.append(
         el('h3', '', ds.title),
-        el('p', 'meta', `出典：${ds.source}／取得日：${manifest.fetchedAt}／収録件数：${ds.count.toLocaleString()}件${extra ? `／${extra}` : ''}`),
+        el('p', 'meta', `出典：${ds.source}／取得日：${ds.fetchedAt ?? manifest.fetchedAt}／収録件数：${ds.count.toLocaleString()}件${extra ? `／${extra}` : ''}`),
         el('p', 'meta', `利用条件：${ds.license}。${ds.note}`),
       );
       if (ds.copyright) meta.append(el('p', 'meta', ds.copyright), el('p', 'meta', ds.licenseText ?? ''));
@@ -644,6 +645,32 @@ function renderRadar(): void {
     for (const [name, n] of topVendors) vendorCard.append(barRow(name, n, maxVendor, '件'));
     page.append(vendorCard);
 
+    const monthCard = el('article', 'card');
+    monthCard.append(el('h2', '', '直近12か月の月別 KEV追加件数'),
+      el('p', 'meta', `集計基準日（${ref}）を含む月から過去12か月分。追加件数はCISAカタログへの収録時期であり、脆弱性の発生時期ではありません。`));
+    const months: Array<[string, number]> = [];
+    const refDate = new Date(`${ref}T00:00:00Z`);
+    for (let i = 11; i >= 0; i -= 1) {
+      const d = new Date(Date.UTC(refDate.getUTCFullYear(), refDate.getUTCMonth() - i, 1));
+      const key = d.toISOString().slice(0, 7);
+      months.push([key, rows.filter((r) => r[4].startsWith(key)).length]);
+    }
+    const maxMonth = Math.max(...months.map(([, n]) => n));
+    for (const [m, n] of months) monthCard.append(barRow(m, n, maxMonth, '件'));
+    page.append(monthCard);
+
+    const cweCounts = new Map<string, number>();
+    for (const r of rows) for (const c of r[7].split(',').map((x) => x.trim())) {
+      if (c) cweCounts.set(c, (cweCounts.get(c) ?? 0) + 1);
+    }
+    const topCwe = [...cweCounts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10);
+    const cweCard = el('article', 'card');
+    cweCard.append(el('h2', '', 'CWE（脆弱性の種類）別 KEV件数 上位10'),
+      el('p', 'meta', 'CWE未記載の収録分は集計対象外です。弱点の名称は「実データ」画面のCWEカタログで確認できます。'));
+    const maxCwe = topCwe[0]?.[1] ?? 0;
+    for (const [name, n] of topCwe) cweCard.append(barRow(name, n, maxCwe, '件'));
+    page.append(cweCard);
+
     page.append(el('h2', '', '直近に追加された悪用確認済み脆弱性（新しい順・上位20件）'));
     const recent = [...rows].sort((a, b) => b[4].localeCompare(a[4]) || a[0].localeCompare(b[0])).slice(0, 20);
     const wrap = el('div', 'table-wrap');
@@ -766,6 +793,39 @@ function renderCheck(): void {
     } else if (applicable) {
       result.append(el('p', '', '回答済みの項目はすべて実施済みです。定期的な見直しを続けてください。'));
     }
+    const groups = [...new Set(CHECK_ITEMS.map((i) => i.group))];
+    const groupLines = groups.map((g) => {
+      const items = CHECK_ITEMS.filter((i) => i.group === g);
+      let e = 0; let a = 0;
+      for (const i of items) {
+        const v = answers[i.id] ?? '';
+        if (v === 'done') { e += 1; a += 1; }
+        else if (v === 'partial') { e += 0.5; a += 1; }
+        else if (v === 'todo') { a += 1; }
+      }
+      return `${g}：${a ? `${Math.round((e / a) * 100)}%` : '未回答'}`;
+    });
+    result.append(el('p', 'meta', `グループ別（自己申告）：${groupLines.join('／')}`));
+    const exportBtn = el('button', 'button secondary', '診断結果をテキストで保存');
+    exportBtn.type = 'button';
+    exportBtn.addEventListener('click', () => {
+      const labelOf = (v: string) => ({ done: '実施済み', partial: '一部実施', todo: '未実施', na: '該当なし' } as Record<string, string>)[v] ?? '未回答';
+      const lines = [
+        'JAPAN CYBER INTELLIGENCE セキュリティ自己診断 結果',
+        '自己申告に基づく目安であり、第三者による確認済み評価・安全性の保証ではありません。',
+        `実施状況スコア：${applicable ? `${Math.round((earned / applicable) * 100)}%` : '未回答'}（回答 ${answered}/${CHECK_ITEMS.length}件、該当なしを除く）`,
+        `グループ別：${groupLines.join('／')}`,
+        '',
+        ...CHECK_ITEMS.map((i) => `[${i.group}] ${i.label}：${labelOf(answers[i.id] ?? '')}（出典：${i.sourceName} ${i.sourceUrl}）`),
+      ];
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+      const a = el('a', '');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'security-self-check.txt';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    result.append(exportBtn);
   };
   let lastGroup = '';
   for (const item of CHECK_ITEMS) {

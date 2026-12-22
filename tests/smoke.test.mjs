@@ -37,8 +37,9 @@ test('追加実データ（EPSS・CWE・企業）と出典表示がある', () =
   assert.match(main, /EPSS/);
   assert.match(main, /推定値であり悪用の確定情報ではありません/);
   const manifest = JSON.parse(readFileSync(new URL('../public/data/extra-manifest.json', import.meta.url), 'utf8'));
-  assert.equal(manifest.fetchedAt, '2026-12-21');
-  assert.equal(manifest.datasets[0].scoreDate, '2026-12-20T12:00:21Z');
+  assert.equal(manifest.fetchedAt, '2026-12-22');
+  assert.equal(manifest.datasets[0].scoreDate, '2026-12-21T12:00:20Z');
+  assert.equal(manifest.datasets[0].fetchedAt, '2026-12-22');
   const epss = JSON.parse(readFileSync(new URL('../public/data/epss-kev.json', import.meta.url), 'utf8'));
   const cwe = JSON.parse(readFileSync(new URL('../public/data/cwe.json', import.meta.url), 'utf8'));
   const companies = JSON.parse(readFileSync(new URL('../public/data/companies-wikidata.json', import.meta.url), 'utf8'));
@@ -58,5 +59,13 @@ test('リスクレーダー・脅威マップ・自己診断がある', () => {
   assert.match(main, /日本国内の被害件数ではありません/);
   assert.match(main, /自己申告に基づく目安/);
   assert.match(main, /地域別の被害件数や攻撃元の推定は/);
+  assert.doesNotMatch(main, /github/i);
+});
+
+test('レーダー月別・CWE集計と自己診断エクスポートがある', () => {
+  assert.match(main, /直近12か月の月別 KEV追加件数/);
+  assert.match(main, /CWE（脆弱性の種類）別 KEV件数 上位10/);
+  assert.match(main, /診断結果をテキストで保存/);
+  assert.match(main, /グループ別（自己申告）/);
   assert.doesNotMatch(main, /github/i);
 });

@@ -1,5 +1,5 @@
 {
- "fetchedAt": "2026-12-21",
+ "fetchedAt": "2026-12-22",
  "datasets": [
   {
    "id": "epss-kev",
@@ -9,12 +9,13 @@
    "license": "FIRST EPSS Usage Agreement（無料利用可、出典表示を要請）",
    "licenseUrl": "https://www.first.org/epss/",
    "modelVersion": "v2026.06.15",
-   "scoreDate": "2026-12-20T12:00:21Z",
+   "scoreDate": "2026-12-21T12:00:20Z",
    "count": 1861,
    "kevCount": 1861,
    "missingCount": 0,
    "file": "epss-kev.json",
-   "note": "EPSSは今後30日間に悪用される確率の推定値（予測）であり、悪用の確定情報ではありません。KEV収録CVEのうちEPSSスコアが公表されていた分のみ収録し、スコア未公表分は欠損として扱います。"
+   "note": "EPSSは今後30日間に悪用される確率の推定値（予測）であり、悪用の確定情報ではありません。KEV収録CVEのうちEPSSスコアが公表されていた分のみ収録し、スコア未公表分は欠損として扱います。",
+   "fetchedAt": "2026-12-22"
   },
   {
    "id": "cwe",
@@ -29,7 +30,8 @@
    "file": "cwe.json",
    "copyright": "Copyright © 2006–2026, The MITRE Corporation. CWE is a trademark of The MITRE Corporation.",
    "licenseText": "The MITRE Corporation hereby grants you a non-exclusive, royalty-free license to use CWE for research, development, and commercial purposes. Any copy you make for such purposes is authorized on the condition that you reproduce MITRE's copyright designation and this license in any such copy.",
-   "note": "弱点ID・名称・抽象度・状態のみ収録し、攻撃手法の詳細説明は収録していません。KEV件数はCISA KEV収録分から集計した値です。 KEVに現れるCWEのうち8件（CWE-19、189、254、255、264、310、388、399）は現行カタログの弱点一覧に含まれていないため、この一覧には表示されません。"
+   "note": "弱点ID・名称・抽象度・状態のみ収録し、攻撃手法の詳細説明は収録していません。KEV件数はCISA KEV収録分から集計した値です。 KEVに現れるCWEのうち8件（CWE-19、189、254、255、264、310、388、399）は現行カタログの弱点一覧に含まれていないため、この一覧には表示されません。",
+   "fetchedAt": "2026-12-20"
   },
   {
    "id": "companies-wikidata",
@@ -40,7 +42,8 @@
    "licenseUrl": "https://creativecommons.org/publicdomain/zero/1.0/deed.ja",
    "count": 4,
    "file": "companies-wikidata.json",
-   "note": "Wikidataに業種がコンピュータセキュリティ等として登録され、所在国が日本と登録されている企業のみの抽出であり、国内事業者の網羅的な一覧ではありません。"
+   "note": "Wikidataに業種がコンピュータセキュリティ等として登録され、所在国が日本と登録されている企業のみの抽出であり、国内事業者の網羅的な一覧ではありません。",
+   "fetchedAt": "2026-12-20"
   }
  ],
  "notLoaded": [
